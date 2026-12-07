@@ -136,7 +136,7 @@ RUN --mount=type=cache,target=/cache/go-mod --mount=type=cache,target=/cache/go-
 # lists what the image actually holds: a scanner reads it to know what is
 # installed, and an entry for a package manager that is not there is a finding
 # about nothing.
-FROM dhi.io/alpine-base:3.24-dev@sha256:277e0dea34591ee4bda601ccd82feaa835d83e8b88d1359bf5e9bdaf91ef94d8 AS packages
+FROM dhi.io/alpine-base:3.24-dev@sha256:bddc9927bca43868e2e22f8e459f98d8bd3bd5ba8320d2975681f17985efaa9a AS packages
 ARG RAILPACK_VERSION=0.40.0
 ARG MISE_VERSION=2026.9.12
 ARG TARGETARCH
@@ -177,7 +177,7 @@ RUN apk add --no-cache bash curl git postgresql17-client su-exec tzdata \
 # in CI if a distrusted root is left either way.
 FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS ca-bundle
 
-FROM dhi.io/alpine-base:3.24@sha256:ff1709cb32f8094601d524121d945119b36afbe6b2de106e507437b238123692
+FROM dhi.io/alpine-base:3.24@sha256:95a344d9d04d2654776d81c5c0f42f791df47428eb26d90d56b5249749f56478
 COPY --from=packages /staging/ /
 COPY --from=ca-bundle /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 # Railpack's mise directory, writable by the server, which takes locks there.
