@@ -175,7 +175,7 @@ RUN apk add --no-cache bash curl git postgresql17-client su-exec tzdata \
 # distrusted. Alpine's image is pinned like the rest, so Dependabot moves it
 # when Alpine ships a new bundle; scripts/check-trust-store.py fails the image
 # in CI if a distrusted root is left either way.
-FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS ca-bundle
+FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS ca-bundle
 
 FROM dhi.io/alpine-base:3.24@sha256:ff1709cb32f8094601d524121d945119b36afbe6b2de106e507437b238123692
 COPY --from=packages /staging/ /
