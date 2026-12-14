@@ -19,6 +19,27 @@ Unreleased above it. -->
 
 ## [Unreleased]
 
+### Security
+
+- **Built with Go 1.27.5**, which fixes six advisories in the standard library. Pando serves HTTP,
+  parses request bodies and decodes JSON from requests, including on webhook endpoints that take
+  requests without a Pando sign-in, and its proxy forwards through `net/http/httputil`:
+  - GO-2026-7037 (CVE-2026-97048): excessive allocations parsing media types in `net/http`,
+    `net/http/httputil` and `mime/multipart`.
+  - GO-2026-7038 (CVE-2026-97050): excessive memory use from unused JSON errors in `encoding/json`.
+  - GO-2026-7039 (CVE-2026-97049): small field names pinning large `Content-Disposition` headers in
+    memory in `mime/multipart`.
+  - GO-2026-7049 (CVE-2026-97053): an HTTP/2 connection through an HTTPS proxy pooled under the
+    target's authority in `net/http`.
+  - GO-2026-7051 (CVE-2026-97044): excessive CPU use in IDNA processing in `net/http`.
+  - GO-2026-7052 (CVE-2026-97047): excessive CPU use in `ReverseProxy` forwarding many trailers.
+
+  GO-2026-7051 and GO-2026-7052 are also fixed in `golang.org/x/net`, which Pando now requires at
+  v0.65.0. Pando 0.20.3 and earlier were built with Go 1.27.4 or older and are affected.
+- The console's build tooling no longer pulls in vulnerable `cross-spawn` (GHSA-ghv9-86vm-4v8m,
+  GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f) or `minimatch` (GHSA-3924-r96c-gp9w). Both are used only
+  while building the console and are not shipped in the image.
+
 ## [0.20.3] - 2026-11-23
 
 A maintenance release: dependency and base-image updates, with no change to how Pando behaves.
