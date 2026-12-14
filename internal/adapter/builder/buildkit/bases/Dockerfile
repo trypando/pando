@@ -27,7 +27,7 @@
 # replaced every few weeks and is no longer rebuilt once it is.
 # TestBaseImagesStayOnMaintainedLines refuses an odd minor, so a
 # Dependabot pull request proposing one cannot merge.
-FROM nginx:1.30-alpine@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3 AS static-server
+FROM nginx:1.30-alpine@sha256:f0727776f9401cbf050049551a438f4a5343b007220b14c9432af54a0bb9a849 AS static-server
 USER 65534
 
 # program-runtime runs a Go program Pando compiled, or a program committed in
