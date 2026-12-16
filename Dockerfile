@@ -41,7 +41,7 @@
 #
 # One Go base for the console and server stages, so the image is pinned in one
 # place.
-FROM --platform=$BUILDPLATFORM dhi.io/golang:1.27-alpine3.24-dev@sha256:bf1266761bd7284f31bbfdcde647fda676f725c69038927eb552a17825f8cea2 AS go
+FROM --platform=$BUILDPLATFORM dhi.io/golang:1.27-alpine3.24-dev@sha256:dc4e11e65749cb18d28f0f438f1e64e80a86fc9d219dea072792d64e74b15467 AS go
 # GOTOOLCHAIN=auto because go.mod requires Go 1.27.5, the security release for
 # GO-2026-7037 – GO-2026-7052 (1.27.4 was for GO-2026-6859, 1.27.3 for
 # GO-2026-6809, 1.27.2 for GO-2026-6599 – GO-2026-6617), and the hardened image
