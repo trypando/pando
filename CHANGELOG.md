@@ -19,6 +19,11 @@ Unreleased above it. -->
 
 ## [Unreleased]
 
+## [0.20.4] - 2026-12-16
+
+A security release: Pando is built with Go 1.27.5, which fixes six advisories in the standard library
+that affect Pando's HTTP server and proxy. Upgrading needs no action beyond installing it.
+
 ### Security
 
 - **Built with Go 1.27.5**, which fixes six advisories in the standard library. Pando serves HTTP,
@@ -39,6 +44,18 @@ Unreleased above it. -->
 - The console's build tooling no longer pulls in vulnerable `cross-spawn` (GHSA-ghv9-86vm-4v8m,
   GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f) or `minimatch` (GHSA-3924-r96c-gp9w). Both are used only
   while building the console and are not shipped in the image.
+
+### Changed
+
+- **The server image takes its CA bundle from Alpine 3.25** (#448), up from 3.24, and is rebuilt on a
+  refreshed `alpine-base` (#438) and Go builder image (#439).
+- **The Compose files run `postgres:17.12-alpine` and `registry:3.1.3` at refreshed digests** (#447),
+  up from `registry:3.1.2`. `docker compose pull` picks them up.
+- **The Kubernetes manifests run BuildKit v0.35.2** (#449), up from v0.35.1, and Pando's own BuildKit
+  client moves to the same version (#454).
+- **Go dependencies are updated** (#454), among them the AWS SDK (ECR and S3 registries and backups),
+  the Docker/Moby client, go-git, the OIDC client, OpenTelemetry, the Kubernetes client and the OpenAI
+  client.
 
 ## [0.20.3] - 2026-11-23
 
@@ -1791,7 +1808,10 @@ review the proposal as usual.
 The first release. Its notes were generated from the commit log, which is what this file now exists
 to replace; see the release page for the artifact list.
 
-[Unreleased]: https://github.com/trypando/pando/compare/v0.20.1...main
+[Unreleased]: https://github.com/trypando/pando/compare/v0.20.4...main
+[0.20.4]: https://github.com/trypando/pando/compare/v0.20.3...v0.20.4
+[0.20.3]: https://github.com/trypando/pando/compare/v0.20.2...v0.20.3
+[0.20.2]: https://github.com/trypando/pando/compare/v0.20.1...v0.20.2
 [0.20.1]: https://github.com/trypando/pando/compare/v0.20.0...v0.20.1
 [0.20.0]: https://github.com/trypando/pando/compare/v0.19.1...v0.20.0
 [0.19.1]: https://github.com/trypando/pando/compare/v0.19.0...v0.19.1
