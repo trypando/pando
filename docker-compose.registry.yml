@@ -75,7 +75,7 @@ services:
   # container runtime; not on any app's network, and every request needs the
   # credential.
   registry:
-    image: registry:3.1.3@sha256:29172d09b5bc18e830ee72cb587f969766f6305b479daacab52575e1bbc27469
+    image: registry:3.1.4@sha256:5899cc96578f6bebce9d7cf8a910ced5f15b42ca5914544d2552ba8e89cfb92a
     environment:
       # Read-only during the weekly blob collection (below).
       REGISTRY_STORAGE_MAINTENANCE_READONLY: '{"enabled": ${PANDO_REGISTRY_READONLY:-false}}'
@@ -104,7 +104,7 @@ services:
   # The weekly blob collection (O-38). Not started by `up`; run by the
   # schedule above while the registry is read-only.
   registry-gc:
-    image: registry:3.1.3@sha256:29172d09b5bc18e830ee72cb587f969766f6305b479daacab52575e1bbc27469
+    image: registry:3.1.4@sha256:5899cc96578f6bebce9d7cf8a910ced5f15b42ca5914544d2552ba8e89cfb92a
     profiles: ["maintenance"]
     command: ["garbage-collect", "--delete-untagged", "/etc/distribution/config.yml"]
     configs:
