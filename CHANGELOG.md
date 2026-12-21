@@ -19,6 +19,49 @@ Unreleased above it. -->
 
 ## [Unreleased]
 
+## [0.20.5] - 2026-12-21
+
+A maintenance release: dependency and base-image updates, with no change to how Pando behaves. If you
+run the optional registry from `docker-compose.registry.yml`, it also fixes a high-severity advisory
+there; see the upgrade notes. Pando's own binary and server image fix no new advisories.
+
+### Security
+
+- **The optional registry runs `registry:3.1.4`** (#459), up from 3.1.3. Only installations that run
+  `docker-compose.registry.yml` are affected, on Pando 0.4.0 through 0.20.4:
+  - [GHSA-25cg-9hf8-v4m6](https://github.com/distribution/distribution/security/advisories/GHSA-25cg-9hf8-v4m6)
+    (high, CVSS 8.7). Clients that send their request headers slowly, without signing in, could hold
+    connections open until the registry stopped answering.
+  - [GHSA-pww6-g7jw-m9xp](https://github.com/distribution/distribution/security/advisories/GHSA-pww6-g7jw-m9xp).
+    A pull-through cache could be redirected to a private address. Pando does not set its registry up
+    as a pull-through cache, so it is not exposed to this one.
+  - In the registry's Go version and libraries: GO-2026-7037, GO-2026-7039 and GO-2026-7049 (Go
+    standard library), GO-2026-6603, GO-2026-6610, GO-2026-6611, GO-2026-6612, GO-2026-6617,
+    GO-2026-6860 and GO-2026-6866 (`golang.org/x/net`), GO-2026-5932 (`golang.org/x/crypto`) and
+    CVE-2026-116591 (`klauspost/compress`).
+  - In the image's Alpine packages, which the registry itself does not use: CVE-2026-84785,
+    CVE-2026-84786, CVE-2026-88822, CVE-2026-88823, CVE-2026-95691, CVE-2026-95692, CVE-2026-107493,
+    CVE-2026-107494, CVE-2026-107496, CVE-2026-120666, CVE-2026-121482 and CVE-2026-124709 (OpenSSL),
+    CVE-2026-38754 and CVE-2026-140044 (BusyBox) and CVE-2026-4738 (zlib).
+- **The Postgres image in `docker-compose.yml` carries MIT Kerberos 1.22.4** (#459), fixing
+  CVE-2026-131917, CVE-2026-131918, CVE-2026-137717, CVE-2026-138338, CVE-2026-144713, CVE-2026-144714
+  and CVE-2026-144716. Pando does not set Postgres up for Kerberos sign-in.
+
+### Changed
+
+- **The server image is rebuilt on a refreshed `alpine-base` 3.24** (#461) and Go builder image (#464),
+  and takes its CA bundle from a refreshed Alpine 3.25 (#462).
+- **The Compose files run `registry:3.1.4`, and `postgres:17.12-alpine` at a refreshed digest** (#459).
+- **Go dependencies are updated** (#466), among them the AWS SDK (ECR and S3 registries and backups),
+  the Kubernetes client, go-git, the sigstore client, cel-go, gRPC and `golang.org/x/crypto`.
+
+### Upgrade notes
+
+- **The registry and Postgres images are pinned in the Compose files**, and upgrading Pando in place
+  replaces only Pando's own container. To update them, download `docker-compose.yml` from this
+  release's assets and, if you run the registry, `docker-compose.registry.yml` from the `v0.20.5` tag.
+  Then run `docker compose pull` and `docker compose up -d` with the files you use.
+
 ## [0.20.4] - 2026-12-16
 
 A security release: Pando is built with Go 1.27.5, which fixes six advisories in the standard library
@@ -1808,7 +1851,8 @@ review the proposal as usual.
 The first release. Its notes were generated from the commit log, which is what this file now exists
 to replace; see the release page for the artifact list.
 
-[Unreleased]: https://github.com/trypando/pando/compare/v0.20.4...main
+[Unreleased]: https://github.com/trypando/pando/compare/v0.20.5...main
+[0.20.5]: https://github.com/trypando/pando/compare/v0.20.4...v0.20.5
 [0.20.4]: https://github.com/trypando/pando/compare/v0.20.3...v0.20.4
 [0.20.3]: https://github.com/trypando/pando/compare/v0.20.2...v0.20.3
 [0.20.2]: https://github.com/trypando/pando/compare/v0.20.1...v0.20.2
