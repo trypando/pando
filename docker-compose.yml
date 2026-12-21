@@ -156,7 +156,7 @@ services:
   # The Postgres image, so there is nothing more to pull, with its own
   # entrypoint set aside: it runs this script and exits.
   secrets:
-    image: postgres:17.12-alpine@sha256:69bacad2d537e24ac7f3e54cf875c3f0c2e8a985a40db3f63d27ab777748cd67
+    image: postgres:17.12-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
     entrypoint: ["/bin/sh", "-c"]
     command:
       - |
@@ -189,7 +189,7 @@ services:
     restart: "no"
 
   postgres:
-    image: postgres:17.12-alpine@sha256:69bacad2d537e24ac7f3e54cf875c3f0c2e8a985a40db3f63d27ab777748cd67
+    image: postgres:17.12-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
     depends_on:
       secrets:
         condition: service_completed_successfully
