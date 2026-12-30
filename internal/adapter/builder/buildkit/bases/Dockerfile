@@ -35,5 +35,5 @@ USER 65534
 # links against glibc. Debian's current stable release, because the golang
 # images build on it, and a binary linked against a newer glibc than the one it
 # runs on does not start.
-FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS program-runtime
+FROM debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979 AS program-runtime
 USER 65534
