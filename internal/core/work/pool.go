@@ -39,7 +39,7 @@ type Pool[T any] struct {
 	Poll time.Duration
 
 	// Claim takes up to n items for this replica. Its context outlives the
-	// pool's by up to claimBound (claim).
+	// pool's by up to claimBound.
 	Claim func(ctx context.Context, n int) ([]T, error)
 
 	// Run runs one item to completion. Its context ends when the pool stops,
@@ -140,17 +140,26 @@ func (p *Pool[T]) Serve(ctx context.Context) {
 	}
 }
 
-// claimBound is the longest a claim under way may hold up a pool told to stop.
+// claimBound is how long a claim under way has to finish once the pool is told
+// to stop.
 const claimBound = 5 * time.Second
 
 // claim lets a claim under way finish when the pool is told to stop. Abandoning
 // it does not undo it: the database may still run the statement, after stop has
 // released what was running, and take that work again for a replica that is gone
-// (R-256).
+// (R-256). Until then it has no deadline: one given up on while the pool runs
+// would leave what it took claimed by this replica and never run.
 func (p *Pool[T]) claim(ctx context.Context, n int) ([]T, error) {
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), claimBound)
+	claimCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
 	defer cancel()
-	return p.Claim(ctx, n)
+	defer context.AfterFunc(ctx, func() {
+		select {
+		case <-time.After(claimBound):
+			cancel()
+		case <-claimCtx.Done():
+		}
+	})()
+	return p.Claim(claimCtx, n)
 }
 
 // fill claims as many items as there is room for and starts each.

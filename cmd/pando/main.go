@@ -1384,8 +1384,14 @@ func serve(ctx context.Context, configPath string) error {
 
 	// The deploy and detection queues run on every replica: each claims what
 	// it has room for (issue #72, O-32).
-	go deployQueue.Serve(loopCtx)
-	go detectionQueue.Serve(loopCtx)
+	queues := make(chan struct{})
+	go func() {
+		defer close(queues)
+		var wg sync.WaitGroup
+		wg.Go(func() { deployQueue.Serve(loopCtx) })
+		wg.Go(func() { detectionQueue.Serve(loopCtx) })
+		wg.Wait()
+	}()
 
 	// Each replica writes the activity its proxy saw (R-394).
 	go limitsWire.Recorder.Run(loopCtx)
@@ -1771,6 +1777,13 @@ func serve(ctx context.Context, configPath string) error {
 	shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), cfg.Server.ShutdownTimeout)
 	defer cancel()
 	err = srv.Shutdown(shutdownCtx)
+	// The queues hand back what they were running (R-256), which needs the
+	// database this function closes as it returns.
+	select {
+	case <-queues:
+	case <-shutdownCtx.Done():
+		logger.Warn("deploys or detections were still running at shutdown; they start again once this server is recorded as stopped")
+	}
 	if err != nil && restartRequested.Load() {
 		// A request still open at the deadline, such as a streamed log, is
 		// cut off either way; it is no reason not to come back.

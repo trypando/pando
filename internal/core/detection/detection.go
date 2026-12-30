@@ -9,6 +9,7 @@ package detection
 
 import (
 	"context"
+	"errors"
 	"path"
 	"time"
 
@@ -228,6 +229,11 @@ func (r *Runner) detect(ctx context.Context, app state.App) (state.Detection, er
 
 	proposal, err := r.run(ctx, prog, app, answers)
 	if err != nil {
+		if errors.Is(ctx.Err(), context.Canceled) {
+			// Stopped with this replica, not failed: the queue puts it back
+			// for the next one (R-256). One out of time failed.
+			return state.Detection{}, err
+		}
 		// The failure is recorded rather than only returned: detection runs in
 		// the background after app creation, and a user who comes back to the
 		// console later needs to find out what happened.
