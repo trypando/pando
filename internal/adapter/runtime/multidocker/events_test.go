@@ -77,8 +77,13 @@ func TestEveryHostIsFollowedAndOneHostsGapIsReportedAsMissed(t *testing.T) {
 		opens(drop, api.BundleEvent{Kind: api.BundleEventExited, BundleID: "app_a"}),
 		refuses,
 		opens(nil, api.BundleEvent{Kind: api.BundleEventStarted, BundleID: "app_a"}))
-	// Down at the start, back on the second try.
-	script(app2, refuses, opens(nil))
+	// Down at the start, back on the second try, once every host has been
+	// tried: back sooner, it is no gap, and Watching covers it.
+	watching := make(chan struct{})
+	script(app2, refuses, func(ctx context.Context, sink func(api.BundleEvent)) error {
+		<-watching
+		return opens(nil)(ctx, sink)
+	})
 
 	var mu sync.Mutex
 	var got []api.BundleEvent
@@ -89,6 +94,9 @@ func TestEveryHostIsFollowedAndOneHostsGapIsReportedAsMissed(t *testing.T) {
 			mu.Lock()
 			defer mu.Unlock()
 			got = append(got, e)
+			if e.Kind == api.BundleEventWatching {
+				close(watching)
+			}
 		})
 	}()
 	kinds := func() []api.BundleEventKind {
