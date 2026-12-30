@@ -294,6 +294,46 @@ func TestR256_APoolStoppedWhileClaimingHandsBackWhatItClaimed(t *testing.T) {
 	require.False(t, deadline.Load(), "a claim has as long as it needs while the pool runs")
 }
 
+// TestR256_ASlowClaimStillStartsWhatItTook asserts that claimBound is for a
+// stopping pool alone: a claim that takes longer while the pool runs starts its
+// work, rather than leaving it claimed and never run.
+func TestR256_ASlowClaimStillStartsWhatItTook(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		var claims atomic.Int32
+		ran := make(chan int, 1)
+		pool := &Pool[int]{
+			Limit: 1,
+			Poll:  time.Hour,
+			Claim: func(ctx context.Context, _ int) ([]int, error) {
+				if claims.Add(1) > 1 {
+					return nil, nil
+				}
+				select {
+				case <-time.After(2 * claimBound):
+					return []int{7}, nil
+				case <-ctx.Done():
+					return nil, ctx.Err()
+				}
+			},
+			Run:     func(_ context.Context, item int) { ran <- item },
+			Release: (&queue{}).release,
+		}
+		ctx, cancel := context.WithCancel(t.Context())
+		done := make(chan struct{})
+		go func() {
+			pool.Serve(ctx)
+			close(done)
+		}()
+		time.Sleep(3 * claimBound)
+		cancel()
+		<-done
+
+		require.Len(t, ran, 1)
+		require.Equal(t, 7, <-ran)
+	})
+}
+
 // TestR256_AStoppingPoolGivesUpOnAClaimAfterItsBound asserts that a claim the
 // database never answers holds a stopping pool for claimBound, not forever.
 func TestR256_AStoppingPoolGivesUpOnAClaimAfterItsBound(t *testing.T) {

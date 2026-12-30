@@ -1382,10 +1382,6 @@ func serve(ctx context.Context, configPath string) error {
 	// rather than fighting over them.
 	go loop.Run(loopCtx)
 
-	// The deploy and detection queues run on every replica: each claims what
-	// it has room for (issue #72, O-32).
-	queues := serveQueues(loopCtx, deployQueue.Serve, detectionQueue.Serve)
-
 	// Each replica writes the activity its proxy saw (R-394).
 	go limitsWire.Recorder.Run(loopCtx)
 
@@ -1728,6 +1724,11 @@ func serve(ctx context.Context, configPath string) error {
 	}
 	defer stopMetrics()
 
+	// The deploy and detection queues run on every replica: each claims what
+	// it has room for (issue #72, O-32). Started after everything that can
+	// fail, so that nothing returns without waiting for them below.
+	queues := serveQueues(loopCtx, deployQueue.Serve, detectionQueue.Serve)
+
 	// Whichever replica holds the leader lock runs the jobs above; with one
 	// replica, that is this one, a moment after it starts.
 	leader := &cluster.Leader{Store: replicas, Jobs: jobs, Logger: logger}
@@ -1751,9 +1752,9 @@ func serve(ctx context.Context, configPath string) error {
 		}
 	}()
 
+	var listenErr error
 	select {
-	case err := <-errCh:
-		return err
+	case listenErr = <-errCh:
 	case <-ctx.Done():
 		logger.Info("shutting down")
 	case <-restartCh:
@@ -1773,6 +1774,9 @@ func serve(ctx context.Context, configPath string) error {
 	// The queues hand back what they were running (R-256), which needs the
 	// database this function closes as it returns.
 	waitForQueues(shutdownCtx, queues, logger)
+	if listenErr != nil {
+		return listenErr
+	}
 	if err != nil && restartRequested.Load() {
 		// A request still open at the deadline, such as a streamed log, is
 		// cut off either way; it is no reason not to come back.
