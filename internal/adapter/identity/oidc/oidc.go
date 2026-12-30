@@ -29,6 +29,7 @@ import (
 	"golang.org/x/oauth2"
 
 	"github.com/trypando/pando/internal/adapter/api"
+	"github.com/trypando/pando/internal/adapter/identity/idphttp"
 	"github.com/trypando/pando/internal/errs"
 	"github.com/trypando/pando/internal/secret"
 )
@@ -92,11 +93,11 @@ type Adapter struct {
 
 // New builds an unconfigured adapter.
 func New() *Adapter {
-	return &Adapter{client: &http.Client{Timeout: 15 * time.Second}, lifetime: DefaultSessionLifetime}
+	return &Adapter{client: idphttp.Client(nil), lifetime: DefaultSessionLifetime}
 }
 
 // WithHTTPClient replaces the client used to reach the provider, for tests.
-func (a *Adapter) WithHTTPClient(c *http.Client) *Adapter { a.client = c; return a }
+func (a *Adapter) WithHTTPClient(c *http.Client) *Adapter { a.client = idphttp.Client(c); return a }
 
 // WithGraphURL replaces the Microsoft Graph address used to read the groups an
 // Entra ID token left out, for tests.
@@ -183,6 +184,10 @@ func (a *Adapter) discover(ctx context.Context, fresh bool) (*gooidc.Provider, e
 			// A provider that stops answering its discovery document has not
 			// stopped signing tokens with the keys it had an hour ago.
 			return a.provider, nil
+		}
+		if errors.Is(err, idphttp.ErrPlainHTTP) {
+			return nil, errs.Wrap(errs.AdapterUnavailable, fmt.Sprintf("The OpenID Connect issuer %s redirects to plain http, where anyone on the network could change its answer, so Pando did not read it.", issuer), err).
+				WithRemedy("Use the https:// issuer your provider publishes, or have the provider serve its discovery document over https.")
 		}
 		return nil, errs.Wrap(errs.AdapterUnavailable, fmt.Sprintf(
 			"Pando could not read the OpenID Connect discovery document at %s/.well-known/openid-configuration.", issuer), err).

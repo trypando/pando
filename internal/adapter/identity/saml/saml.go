@@ -30,6 +30,7 @@ import (
 	xrv "github.com/mattermost/xml-roundtrip-validator"
 
 	"github.com/trypando/pando/internal/adapter/api"
+	"github.com/trypando/pando/internal/adapter/identity/idphttp"
 	"github.com/trypando/pando/internal/errs"
 )
 
@@ -100,11 +101,11 @@ type Adapter struct {
 
 // New builds an unconfigured adapter.
 func New() *Adapter {
-	return &Adapter{client: &http.Client{Timeout: 15 * time.Second}, lifetime: DefaultSessionLifetime}
+	return &Adapter{client: idphttp.Client(nil), lifetime: DefaultSessionLifetime}
 }
 
 // WithHTTPClient replaces the client used to fetch metadata, for tests.
-func (a *Adapter) WithHTTPClient(c *http.Client) *Adapter { a.client = c; return a }
+func (a *Adapter) WithHTTPClient(c *http.Client) *Adapter { a.client = idphttp.Client(c); return a }
 
 func (a *Adapter) Kind() string           { return Kind }
 func (a *Adapter) Category() api.Category { return api.CategoryIdentity }
@@ -210,6 +211,10 @@ func (a *Adapter) fetch(ctx context.Context) (*crewjam.EntityDescriptor, error) 
 		return nil, errs.Wrap(errs.ValidInvalid, "The metadata URL could not be used.", err)
 	}
 	resp, err := a.client.Do(req)
+	if errors.Is(err, idphttp.ErrPlainHTTP) {
+		return nil, errs.Wrap(errs.AdapterUnavailable, fmt.Sprintf("The SAML metadata address %s redirects to plain http, where anyone on the network could change the metadata, so Pando did not read it.", a.cfg.MetadataURL), err).
+			WithRemedy("Use the https:// address the provider publishes its metadata at, or paste the metadata in.")
+	}
 	if err != nil {
 		return nil, errs.Wrap(errs.AdapterUnavailable, fmt.Sprintf("Pando could not fetch the SAML metadata at %s.", a.cfg.MetadataURL), err).
 			WithRemedy("Check the URL, and that Pando can reach it.")
