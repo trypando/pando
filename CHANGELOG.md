@@ -25,7 +25,7 @@ A security release: a fix for sign-in through SAML and OpenID Connect, dependenc
 updates, and fixes for deploys and detections under way when Pando stops. Upgrade if you sign people in
 through an identity provider, or run Pando on your own Postgres with `sslmode=verify-ca`. Both are now
 checked more strictly, so read the upgrade notes first. The upgrade notes also cover the optional
-registry from `docker-compose.registry.yml`, and apps that are Go or prebuilt programs.
+registry from `docker-compose.registry.yml`, and apps that are Go, Rust, Haskell or prebuilt programs.
 
 ### Security
 
@@ -62,8 +62,8 @@ registry from `docker-compose.registry.yml`, and apps that are Go or prebuilt pr
   - GHSA-9c5r-qj4c-4q98, GHSA-6cx5-23wg-g9j9, GHSA-jrf7-4m2j-9v7v, GHSA-prx2-w65q-px96,
     GHSA-gx29-7wvp-cq73, GHSA-49jg-287h-h94f and GHSA-2g43-c3h8-wmj4 are in features Pando does not turn
     on: Redis, webhooks, a second sign-in method, a pull-through cache and CloudFront.
-- **Go and prebuilt programs run on a refreshed `debian:trixie-slim`** (#472), which fixes, in Debian's
-  packages:
+- **Go, Rust, Haskell and prebuilt programs run on a refreshed `debian:trixie-slim`** (#472), which
+  fixes, in Debian's packages:
   - OpenSSL (DSA-6682-1): CVE-2026-35190, CVE-2026-84785, CVE-2026-84786, CVE-2026-88822,
     CVE-2026-88823, CVE-2026-95691, CVE-2026-95692, CVE-2026-107493, CVE-2026-107494, CVE-2026-107496,
     CVE-2026-120666, CVE-2026-121482 and CVE-2026-124709.
@@ -91,14 +91,15 @@ registry from `docker-compose.registry.yml`, and apps that are Go or prebuilt pr
 ### Upgrade notes
 
 - **If your SAML metadata URL or OpenID Connect issuer redirects to plain http**, sign-in through it
-  stops working after the upgrade. Set it to the https address that answers directly or, for SAML, paste
-  the metadata in.
+  stops working after the upgrade. For SAML, use the https address that answers directly, or paste the
+  metadata in. For OpenID Connect, have the provider serve its discovery document over https, or use the
+  https issuer it publishes: Pando needs the issuer to match the one in that document exactly.
 - **If `PANDO_DATABASE_URL` says `sslmode=verify-ca` and you set no root certificate**, Pando now also
   checks that the certificate names the database's host, and does not connect when it doesn't. To keep
   the old check, give it your database's root certificate with `sslrootcert`.
-- **An app whose build Pando wrote keeps the base image its stored plan names.** To move a Go or prebuilt
-  program to the refreshed one, run detection again (`pando app detection rerun`), accept the new
-  proposal and deploy.
+- **An app whose build Pando wrote keeps the base image its stored plan names.** To move a Go, Rust,
+  Haskell or prebuilt program to the refreshed one, run detection again (`pando app detection rerun`),
+  accept the new proposal and deploy.
 - **The registry image is pinned in the Compose file**, and upgrading Pando in place replaces only
   Pando's own container. If you run the registry, download `docker-compose.registry.yml` from the
   `v0.20.6` tag, then run `docker compose pull` and `docker compose up -d` with the files you use.
