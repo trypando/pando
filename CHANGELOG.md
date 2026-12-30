@@ -19,14 +19,89 @@ Unreleased above it. -->
 
 ## [Unreleased]
 
+## [0.20.6] - 2026-12-30
+
+A security release: a fix for sign-in through SAML and OpenID Connect, dependency and base-image
+updates, and fixes for deploys and detections under way when Pando stops. Upgrade if you sign people in
+through an identity provider, or run Pando on your own Postgres with `sslmode=verify-ca`. Both are now
+checked more strictly, so read the upgrade notes first. The upgrade notes also cover the optional
+registry from `docker-compose.registry.yml`, and apps that are Go or prebuilt programs.
+
+### Security
+
+- **An identity provider's keys are no longer read over plain http after a redirect** (#479, high,
+  CVSS 8.1), on Pando 0.4.0 through 0.20.5. Pando followed a redirect from https to plain http when it
+  fetched SAML metadata or an OpenID Connect discovery document. If your provider's own address
+  redirected that way, someone able to change traffic between Pando and the provider could have signed
+  in as any of its users. Pando now refuses the redirect and names the address.
+- **SAML sign-in uses crewjam/saml 0.6.5** (#475), up from 0.6.3. One advisory reaches Pando, on 0.20.5
+  and earlier with a SAML provider configured:
+  - [GHSA-pgvj-73fp-p79g](https://github.com/crewjam/saml/security/advisories/GHSA-pgvj-73fp-p79g)
+    (moderate). A crafted SAML response, sent without signing in, could use excessive CPU and memory
+    before its signature was checked.
+
+  The library's other advisories of December 23 are in parts Pando does not use: its identity provider,
+  its `samlsp` middleware, single logout, replay cache, federation metadata and custom signature
+  verifier.
+- **The Postgres client is pgx 5.14.0** (#475), up from 5.13.0, on Pando 0.20.5 and earlier:
+  - [GHSA-w722-7wvf-5whx](https://github.com/jackc/pgx/security/advisories/GHSA-w722-7wvf-5whx) (high).
+    With `sslmode=verify-ca` in `PANDO_DATABASE_URL` and no root certificate, Pando accepted any publicly
+    trusted certificate for the database, so someone on the network path could have impersonated it and
+    captured the password. The bundled Postgres does not use TLS and is not affected.
+  - [GHSA-xj8m-whmx-jxhc](https://github.com/jackc/pgx/security/advisories/GHSA-xj8m-whmx-jxhc) and
+    [GHSA-6h54-xp68-7vc5](https://github.com/jackc/pgx/security/advisories/GHSA-6h54-xp68-7vc5)
+    (moderate) are in the simple query protocol and `CopyFrom`, which Pando does not use.
+- **The optional registry runs `registry:3.1.5`** (#469), up from 3.1.4. Only installations that run
+  `docker-compose.registry.yml` are affected:
+  - [GHSA-xg3h-gv6q-4qgx](https://github.com/distribution/distribution/security/advisories/GHSA-xg3h-gv6q-4qgx):
+    a crafted `Forwarded` header took excessive time and memory to read.
+  - [GHSA-wmr7-6h5v-294g](https://github.com/distribution/distribution/security/advisories/GHSA-wmr7-6h5v-294g):
+    blob uploads could write unnecessary temporary files.
+  - [GHSA-w93h-r2pv-959p](https://github.com/distribution/distribution/security/advisories/GHSA-w93h-r2pv-959p):
+    a crafted username could alter lines in the access log.
+  - GHSA-9c5r-qj4c-4q98, GHSA-6cx5-23wg-g9j9, GHSA-jrf7-4m2j-9v7v, GHSA-prx2-w65q-px96,
+    GHSA-gx29-7wvp-cq73, GHSA-49jg-287h-h94f and GHSA-2g43-c3h8-wmj4 are in features Pando does not turn
+    on: Redis, webhooks, a second sign-in method, a pull-through cache and CloudFront.
+- **Go and prebuilt programs run on a refreshed `debian:trixie-slim`** (#472), which fixes, in Debian's
+  packages:
+  - OpenSSL (DSA-6682-1): CVE-2026-35190, CVE-2026-84785, CVE-2026-84786, CVE-2026-88822,
+    CVE-2026-88823, CVE-2026-95691, CVE-2026-95692, CVE-2026-107493, CVE-2026-107494, CVE-2026-107496,
+    CVE-2026-120666, CVE-2026-121482 and CVE-2026-124709.
+  - glibc (DSA-6693-1): CVE-2026-84243, CVE-2026-100290, CVE-2026-115819, CVE-2026-121757,
+    CVE-2026-121758, CVE-2026-124024, CVE-2026-126765 and CVE-2026-136270.
+  - Zstandard (DSA-6657-1): CVE-2026-124851.
+
+### Changed
+
+- **The server image is built with a refreshed Go builder image** (#470).
+- **Go dependencies are updated** (#475, #476), among them the AWS SDK (ECR and S3 registries and
+  backups) and the WebSocket library.
+- **Console dependencies are updated** (#468, #471, #473, #477), among them React Query and Vite.
+
 ### Fixed
 
-- **Stopping or restarting Pando no longer fails a detection that is running.** One that was fetching
-  the app's source was recorded as "Pando could not fetch this app's source", and had to be started
-  again by hand. It now goes back in the queue and runs again once Pando is back.
-- **Deploys and detections go straight back in the queue when Pando stops.** Pando closed its database
-  connection before handing them back, so they waited until another server, or Pando after its restart,
-  noticed that the one running them was gone, and the stop counted as one of a deploy's three attempts.
+- **Stopping or restarting Pando no longer fails a detection that is running** (#478). One that was
+  fetching the app's source was recorded as "Pando could not fetch this app's source", and had to be
+  started again by hand. It now goes back in the queue and runs again once Pando is back.
+- **Deploys and detections go straight back in the queue when Pando stops** (#478). Pando closed its
+  database connection before handing them back, so they waited until another server, or Pando after its
+  restart, noticed that the one running them was gone, and the stop counted as one of a deploy's three
+  attempts.
+
+### Upgrade notes
+
+- **If your SAML metadata URL or OpenID Connect issuer redirects to plain http**, sign-in through it
+  stops working after the upgrade. Set it to the https address that answers directly or, for SAML, paste
+  the metadata in.
+- **If `PANDO_DATABASE_URL` says `sslmode=verify-ca` and you set no root certificate**, Pando now also
+  checks that the certificate names the database's host, and does not connect when it doesn't. To keep
+  the old check, give it your database's root certificate with `sslrootcert`.
+- **An app whose build Pando wrote keeps the base image its stored plan names.** To move a Go or prebuilt
+  program to the refreshed one, run detection again (`pando app detection rerun`), accept the new
+  proposal and deploy.
+- **The registry image is pinned in the Compose file**, and upgrading Pando in place replaces only
+  Pando's own container. If you run the registry, download `docker-compose.registry.yml` from the
+  `v0.20.6` tag, then run `docker compose pull` and `docker compose up -d` with the files you use.
 
 ## [0.20.5] - 2026-12-21
 
@@ -1860,7 +1935,8 @@ review the proposal as usual.
 The first release. Its notes were generated from the commit log, which is what this file now exists
 to replace; see the release page for the artifact list.
 
-[Unreleased]: https://github.com/trypando/pando/compare/v0.20.5...main
+[Unreleased]: https://github.com/trypando/pando/compare/v0.20.6...main
+[0.20.6]: https://github.com/trypando/pando/compare/v0.20.5...v0.20.6
 [0.20.5]: https://github.com/trypando/pando/compare/v0.20.4...v0.20.5
 [0.20.4]: https://github.com/trypando/pando/compare/v0.20.3...v0.20.4
 [0.20.3]: https://github.com/trypando/pando/compare/v0.20.2...v0.20.3
