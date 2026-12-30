@@ -7,6 +7,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/stretchr/testify/require"
@@ -291,6 +292,39 @@ func TestR256_APoolStoppedWhileClaimingHandsBackWhatItClaimed(t *testing.T) {
 	require.Equal(t, []int{7}, q.released, "what it claimed goes back")
 	require.Zero(t, ran.Load(), "and never started")
 	require.False(t, deadline.Load(), "a claim has as long as it needs while the pool runs")
+}
+
+// TestR256_AStoppingPoolGivesUpOnAClaimAfterItsBound asserts that a claim the
+// database never answers holds a stopping pool for claimBound, not forever.
+func TestR256_AStoppingPoolGivesUpOnAClaimAfterItsBound(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		q := &queue{}
+		pool := &Pool[int]{
+			Limit: 1,
+			Poll:  time.Hour,
+			Claim: func(ctx context.Context, _ int) ([]int, error) {
+				<-ctx.Done()
+				return nil, ctx.Err()
+			},
+			Run:     func(context.Context, int) {},
+			Release: q.release,
+		}
+		ctx, cancel := context.WithCancel(t.Context())
+		done := make(chan struct{})
+		go func() {
+			pool.Serve(ctx)
+			close(done)
+		}()
+		synctest.Wait()
+
+		began := time.Now()
+		cancel()
+		<-done
+
+		require.Equal(t, claimBound, time.Since(began))
+		require.Empty(t, q.released)
+	})
 }
 
 // TestR256_AStoppingPoolReleasesWorkThatOutlastsTheDrain asserts that a
