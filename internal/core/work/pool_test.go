@@ -242,6 +242,53 @@ func TestR256_AQueueThatCannotBeReadIsTriedAgainAtTheNextPoll(t *testing.T) {
 	require.Equal(t, "flaky", warned[0].ContextMap()["queue"])
 }
 
+// TestR256_APoolStoppedWhileClaimingHandsBackWhatItClaimed asserts that a
+// claim under way when the pool is told to stop is finished and handed back
+// unstarted. Abandoned, the database could still take the item once the pool
+// had released everything, leaving it claimed by a replica that is gone.
+func TestR256_APoolStoppedWhileClaimingHandsBackWhatItClaimed(t *testing.T) {
+	t.Parallel()
+	q := &queue{}
+	claiming, answer := make(chan struct{}), make(chan struct{})
+	var ran atomic.Int32
+	pool := &Pool[int]{
+		Limit: 2,
+		Poll:  time.Hour,
+		Claim: func(ctx context.Context, _ int) ([]int, error) {
+			close(claiming)
+			select {
+			case <-answer:
+				return []int{7}, nil
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			}
+		},
+		Run:     func(context.Context, int) { ran.Add(1) },
+		Release: q.release,
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		pool.Serve(ctx)
+		close(done)
+	}()
+	<-claiming
+	cancel()
+	select {
+	case <-done:
+		t.Fatal("the pool stopped without waiting for the claim it had sent")
+	case <-time.After(50 * time.Millisecond):
+	}
+	close(answer)
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the pool did not stop")
+	}
+	require.Equal(t, []int{7}, q.released, "what it claimed goes back")
+	require.Zero(t, ran.Load(), "and never started")
+}
+
 // TestR256_AStoppingPoolReleasesWorkThatOutlastsTheDrain asserts that a
 // stopping pool does not wait for good on work that ignores cancellation: once
 // Drain has passed, what is still running is released anyway.

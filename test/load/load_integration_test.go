@@ -266,10 +266,13 @@ func TestLoadHarnessSeedsRunsAndCleansUpAnInstall(t *testing.T) {
 	require.NotEmpty(t, ws.Real[1].Members, "a real app's group's members may use it")
 
 	// run
+	// The console's own polls are seconds apart, longer than a step holds
+	// here. -navigate is what has the administrators, who come online first,
+	// refetch in every step.
 	shareRealApps(t, f, pool)
 	out := filepath.Join(t.TempDir(), "results.json")
 	require.NoError(t, runCmd(ctx, append([]string{
-		"-steps", "0.5,1", "-hold", "1500ms", "-keep-going", "-console-users", "4", "-api-rate", "20", "-proxy-rate", "40",
+		"-steps", "0.5,1", "-hold", "1500ms", "-navigate", "500ms", "-keep-going", "-console-users", "4", "-api-rate", "20", "-proxy-rate", "40",
 		"-sign-in-rate", "50", "-workers", "16", "-replicas", "2", "-commit", "abc1234", "-out", out, "-p95", "1m",
 	}, flags...)))
 	b, err := os.ReadFile(out)

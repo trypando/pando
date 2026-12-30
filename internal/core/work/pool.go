@@ -38,7 +38,8 @@ type Pool[T any] struct {
 	// seconds when zero.
 	Poll time.Duration
 
-	// Claim takes up to n items for this replica.
+	// Claim takes up to n items for this replica. Its context outlives the
+	// pool's by up to claimBound (claim).
 	Claim func(ctx context.Context, n int) ([]T, error)
 
 	// Run runs one item to completion. Its context ends when the pool stops,
@@ -139,6 +140,19 @@ func (p *Pool[T]) Serve(ctx context.Context) {
 	}
 }
 
+// claimBound is the longest a claim under way may hold up a pool told to stop.
+const claimBound = 5 * time.Second
+
+// claim lets a claim under way finish when the pool is told to stop. Abandoning
+// it does not undo it: the database may still run the statement, after stop has
+// released what was running, and take that work again for a replica that is gone
+// (R-256).
+func (p *Pool[T]) claim(ctx context.Context, n int) ([]T, error) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), claimBound)
+	defer cancel()
+	return p.Claim(ctx, n)
+}
+
 // fill claims as many items as there is room for and starts each.
 func (p *Pool[T]) fill(ctx context.Context, wg *sync.WaitGroup, done chan<- struct{}) {
 	for ctx.Err() == nil {
@@ -146,7 +160,7 @@ func (p *Pool[T]) fill(ctx context.Context, wg *sync.WaitGroup, done chan<- stru
 		if free <= 0 {
 			return
 		}
-		items, err := p.Claim(ctx, free)
+		items, err := p.claim(ctx, free)
 		if err != nil {
 			if ctx.Err() == nil {
 				p.logger().Warn("could not take work from the queue", zap.String("queue", p.Name), zap.Error(err))
@@ -154,6 +168,13 @@ func (p *Pool[T]) fill(ctx context.Context, wg *sync.WaitGroup, done chan<- stru
 			return
 		}
 		if len(items) == 0 {
+			return
+		}
+		if ctx.Err() != nil {
+			// Told to stop while claiming: handed back unstarted.
+			p.mu.Lock()
+			p.stopped = append(p.stopped, items...)
+			p.mu.Unlock()
 			return
 		}
 		for _, item := range items {

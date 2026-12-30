@@ -95,20 +95,29 @@ func TestStartControlLivenessPicksItsRowAndARuntime(t *testing.T) {
 	defer cancel()
 
 	t.Setenv("DOCKER_HOST", "unix:///nowhere/docker.sock")
-	joined := startControlLiveness(ctx, filepath.Join(t.TempDir(), "cluster"), 7444, authority,
+	joinedDir := filepath.Join(t.TempDir(), "cluster")
+	joined := startControlLiveness(ctx, joinedDir, 7444, authority,
 		hosts.Joined{HostID: joinedID}, true, liveness.Config{}, zap.NewNop())
 	joined.useStore(store)
 	require.Eventually(t, func() bool { return joined.current.Load() != nil }, 5*time.Second, 10*time.Millisecond)
 	require.Equal(t, joinedID, joined.current.Load().monitor.Self)
 
 	t.Setenv("DOCKER_HOST", "::not a host::")
-	first := startControlLiveness(ctx, filepath.Join(t.TempDir(), "cluster"), 7444, authority,
+	firstDir := filepath.Join(t.TempDir(), "cluster")
+	first := startControlLiveness(ctx, firstDir, 7444, authority,
 		hosts.Joined{}, false, liveness.Config{}, zap.NewNop())
 	first.useStore(store)
 	require.Eventually(t, func() bool { return first.current.Load() != nil }, 5*time.Second, 10*time.Millisecond)
 	require.Equal(t, firstID, first.current.Load().monitor.Self)
 	_, err = first.current.Load().monitor.Fencer.Fence(ctx)
 	require.ErrorContains(t, err, "could not be reached", "a runtime it cannot reach still leaves it answering pings")
+
+	// Each one's first round keeps the hosts it read, beside the round.
+	// Ending before that would remove the directory while it is written to.
+	for _, dir := range []string{joinedDir, firstDir} {
+		require.Eventually(t, func() bool { _, err := os.Stat(filepath.Join(dir, hosts.PeersFile)); return err == nil },
+			5*time.Second, 10*time.Millisecond, "the hosts read are kept for the next start")
+	}
 }
 
 func TestUnreachableRuntimeSaysWhy(t *testing.T) {

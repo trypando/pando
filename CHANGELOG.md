@@ -19,6 +19,12 @@ Unreleased above it. -->
 
 ## [Unreleased]
 
+### Fixed
+
+- **A deploy or detection queued as Pando stops is no longer stuck.** Pando could take it from the
+  queue as it shut down and never run it, so it waited until another server, or Pando after its
+  restart, noticed that the one that took it was gone. It now goes straight back in the queue.
+
 ## [0.20.5] - 2026-12-21
 
 A maintenance release: dependency and base-image updates, with no change to how Pando behaves. If you

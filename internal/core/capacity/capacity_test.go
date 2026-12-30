@@ -135,9 +135,11 @@ func TestR245_CapacityIsServedFromABackgroundReadingAndSaysWhenItWasTaken(t *tes
 		f.clk.Advance(30 * time.Second)
 		return f.live.inUse.Load() >= 2
 	}, 5*time.Second, 10*time.Millisecond)
-	v, err := f.snaps.View(ctx)
-	require.NoError(t, err)
-	require.True(t, v.TakenAt.After(taken), "a newer reading")
+	// The runtimes answer before the reading they are in is served.
+	require.Eventually(t, func() bool {
+		v, err := f.snaps.View(ctx)
+		return err == nil && v.TakenAt.After(taken)
+	}, 5*time.Second, time.Millisecond, "a newer reading")
 
 	// Nobody has looked for longer than Idle: the loop stops sampling.
 	f.clk.Advance(10 * time.Minute)
@@ -153,7 +155,7 @@ func TestR245_CapacityIsServedFromABackgroundReadingAndSaysWhenItWasTaken(t *tes
 
 	// And the next view, finding a reading that old, waits for a new one.
 	f.clk.Advance(10 * time.Minute)
-	v, err = f.snaps.View(ctx)
+	v, err := f.snaps.View(ctx)
 	require.NoError(t, err)
 	require.Equal(t, f.clk.Now(), v.TakenAt)
 }
