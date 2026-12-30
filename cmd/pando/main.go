@@ -684,7 +684,8 @@ func serve(ctx context.Context, configPath string) error {
 	// (R-417). Files from before that are moved in, in the background: each
 	// is also moved the first time a deploy reads it.
 	sources := source.Sources{Uploads: state.NewUploads(db), UploadDir: source.DefaultUploadDir, WorkDir: cfg.Server.WorkDir}
-	go func() {
+	// Given its own copies: all three are set again below, while it runs.
+	go func(ctx context.Context, sources source.Sources, logger *zap.Logger) {
 		moved, err := sources.MigrateUploads(ctx)
 		if err != nil {
 			logger.Warn("some uploaded source could not be moved into the database; it is moved when next deployed", zap.Error(err))
@@ -692,7 +693,7 @@ func serve(ctx context.Context, configPath string) error {
 		if moved > 0 {
 			logger.Info("moved uploaded source into the database", zap.Int("apps", moved))
 		}
-	}()
+	}(ctx, sources, logger)
 
 	// The install's source connections (R-091, issue #127): what a private
 	// repository is cloned with. Sources read through it for a credential,
