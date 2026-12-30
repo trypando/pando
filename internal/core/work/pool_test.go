@@ -251,10 +251,13 @@ func TestR256_APoolStoppedWhileClaimingHandsBackWhatItClaimed(t *testing.T) {
 	q := &queue{}
 	claiming, answer := make(chan struct{}), make(chan struct{})
 	var ran atomic.Int32
+	var deadline atomic.Bool
 	pool := &Pool[int]{
 		Limit: 2,
 		Poll:  time.Hour,
 		Claim: func(ctx context.Context, _ int) ([]int, error) {
+			_, bounded := ctx.Deadline()
+			deadline.Store(bounded)
 			close(claiming)
 			select {
 			case <-answer:
@@ -287,6 +290,7 @@ func TestR256_APoolStoppedWhileClaimingHandsBackWhatItClaimed(t *testing.T) {
 	}
 	require.Equal(t, []int{7}, q.released, "what it claimed goes back")
 	require.Zero(t, ran.Load(), "and never started")
+	require.False(t, deadline.Load(), "a claim has as long as it needs while the pool runs")
 }
 
 // TestR256_AStoppingPoolReleasesWorkThatOutlastsTheDrain asserts that a

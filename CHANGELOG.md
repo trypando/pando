@@ -21,9 +21,12 @@ Unreleased above it. -->
 
 ### Fixed
 
-- **A deploy or detection queued as Pando stops is no longer stuck.** Pando could take it from the
-  queue as it shut down and never run it, so it waited until another server, or Pando after its
-  restart, noticed that the one that took it was gone. It now goes straight back in the queue.
+- **Stopping or restarting Pando no longer fails a detection that is running.** One that was fetching
+  the app's source was recorded as "Pando could not fetch this app's source", and had to be started
+  again by hand. It now goes back in the queue and runs again once Pando is back.
+- **Deploys and detections go straight back in the queue when Pando stops.** Pando closed its database
+  connection before handing them back, so they waited until another server, or Pando after its restart,
+  noticed that the one running them was gone, and the stop counted as one of a deploy's three attempts.
 
 ## [0.20.5] - 2026-12-21
 

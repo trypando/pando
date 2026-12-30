@@ -4,6 +4,8 @@ package detection_test
 
 import (
 	"context"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 	"time"
 
@@ -151,6 +153,49 @@ func TestR256_AStoppingReplicaPutsItsDetectionBackInTheQueue(t *testing.T) {
 	got, err := detections.Get(ctx, appID)
 	require.NoError(t, err)
 	require.Equal(t, state.DetectionRunning, got.Status, "stopping is not the detection's failure")
+	claimed, err := detections.Claim(ctx, 1)
+	require.NoError(t, err)
+	require.Equal(t, []string{appID}, claimed, "it is back in the queue for the next replica")
+}
+
+// TestR256_ADetectionStoppedWhileFetchingIsNotRecordedAsFailed asserts that a
+// replica stopping while it fetches an app's source does not record that the
+// source could not be fetched: the detection goes back in the queue.
+func TestR256_ADetectionStoppedWhileFetchingIsNotRecordedAsFailed(t *testing.T) {
+	t.Parallel()
+	db := connected(t)
+	ctx := context.Background()
+	fetching := make(chan struct{}, 8)
+	host := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		fetching <- struct{}{}
+		<-r.Context().Done()
+	}))
+	t.Cleanup(host.Close)
+	appID := appFrom(t, db, spec.Source{Type: spec.SourceGit, URL: host.URL + "/notes.git"})
+	detections := state.NewDetections(db)
+
+	runner := runnerOver(t, db, corepolicy.Static(corepolicy.Default()))
+	q := &detection.Queue{Detections: detections, Detect: runner.RunQueued, Poll: time.Hour}
+	qctx, stop := context.WithCancel(ctx)
+	defer stop()
+	served := make(chan struct{})
+	go func() {
+		q.Serve(qctx)
+		close(served)
+	}()
+	_, err := q.Enqueue(ctx, appID)
+	require.NoError(t, err)
+	select {
+	case <-fetching:
+	case <-time.After(30 * time.Second):
+		t.Fatal("the source was never fetched")
+	}
+
+	stop()
+	<-served
+	got, err := detections.Get(ctx, appID)
+	require.NoError(t, err)
+	require.Equal(t, state.DetectionRunning, got.Status, "stopping is not the source's failure: %s", got.Body)
 	claimed, err := detections.Claim(ctx, 1)
 	require.NoError(t, err)
 	require.Equal(t, []string{appID}, claimed, "it is back in the queue for the next replica")
