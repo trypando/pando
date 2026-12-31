@@ -19,7 +19,7 @@ Unreleased above it. -->
 
 ## [Unreleased]
 
-## [0.20.6] - 2026-12-30
+## [0.20.6] - 2026-12-31
 
 A security release: a fix for sign-in through SAML and OpenID Connect, dependency and base-image
 updates, and fixes for deploys and detections under way when Pando stops. Upgrade if you sign people in
